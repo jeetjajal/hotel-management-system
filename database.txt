@@ -1,0 +1,385 @@
+-- =====================================================
+-- ROYAL PALACE HOTEL — database.sql v5.0
+-- Run in phpMyAdmin: Create DB hotel_management → Import
+-- =====================================================
+CREATE DATABASE IF NOT EXISTS hotel_management
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+USE hotel_management;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- 1. ADMIN
+CREATE TABLE IF NOT EXISTS admin (
+    admin_id  INT PRIMARY KEY AUTO_INCREMENT,
+    username  VARCHAR(50) UNIQUE NOT NULL,
+    password  VARCHAR(255) NOT NULL,
+    email     VARCHAR(100) NOT NULL,
+    full_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 2. USERS
+CREATE TABLE IF NOT EXISTS users (
+    user_id    INT PRIMARY KEY AUTO_INCREMENT,
+    full_name  VARCHAR(100) NOT NULL,
+    email      VARCHAR(100) UNIQUE NOT NULL,
+    phone      VARCHAR(20)  NOT NULL,
+    password   VARCHAR(255) NOT NULL,
+    role       ENUM('user','admin') DEFAULT 'user',
+    address    TEXT,
+    id_proof_type   VARCHAR(50),
+    id_proof_number VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 3. ROOM TYPES
+CREATE TABLE IF NOT EXISTS room_types (
+    room_type_id  INT PRIMARY KEY AUTO_INCREMENT,
+    type_name     VARCHAR(50) NOT NULL,
+    description   TEXT,
+    base_price    DECIMAL(10,2) NOT NULL,
+    max_occupancy INT NOT NULL DEFAULT 2,
+    amenities     TEXT,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 4. ROOMS
+CREATE TABLE IF NOT EXISTS rooms (
+    room_id      INT PRIMARY KEY AUTO_INCREMENT,
+    room_number  VARCHAR(20) UNIQUE NOT NULL,
+    room_type_id INT,
+    floor_number INT DEFAULT 1,
+    status ENUM('available','occupied','maintenance') DEFAULT 'available',
+    FOREIGN KEY (room_type_id) REFERENCES room_types(room_type_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 5. ROOM BOOKINGS
+CREATE TABLE IF NOT EXISTS room_bookings (
+    booking_id      INT PRIMARY KEY AUTO_INCREMENT,
+    user_id         INT NOT NULL,
+    room_id         INT,
+    check_in_date   DATE NOT NULL,
+    check_out_date  DATE NOT NULL,
+    adults          INT DEFAULT 1,
+    children        INT DEFAULT 0,
+    total_amount    DECIMAL(10,2) NOT NULL,
+    payment_status  ENUM('pending','paid','cancelled') DEFAULT 'pending',
+    booking_status  ENUM('pending','confirmed','checked_in','checked_out','cancelled') DEFAULT 'pending',
+    special_requests TEXT,
+    created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 6. FOOD CATEGORIES
+CREATE TABLE IF NOT EXISTS food_categories (
+    category_id   INT PRIMARY KEY AUTO_INCREMENT,
+    category_name VARCHAR(100) NOT NULL,
+    description   TEXT,
+    display_order INT DEFAULT 0,
+    icon          VARCHAR(10) DEFAULT '🍽️'
+) ENGINE=InnoDB;
+
+-- 7. RESTAURANT MENU
+CREATE TABLE IF NOT EXISTS restaurant_menu (
+    menu_id        INT PRIMARY KEY AUTO_INCREMENT,
+    category_id    INT,
+    item_name      VARCHAR(100) NOT NULL,
+    description    TEXT,
+    price          DECIMAL(10,2) NOT NULL,
+    is_vegetarian  BOOLEAN DEFAULT TRUE,
+    is_bestseller  BOOLEAN DEFAULT FALSE,
+    is_available   BOOLEAN DEFAULT TRUE,
+    image_url      VARCHAR(500),
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES food_categories(category_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 8. FOOD ORDERS
+CREATE TABLE IF NOT EXISTS food_orders (
+    order_id              INT PRIMARY KEY AUTO_INCREMENT,
+    user_id               INT NOT NULL,
+    booking_id            INT NULL,
+    order_date            TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    total_amount          DECIMAL(10,2) NOT NULL,
+    payment_status        ENUM('pending','paid') DEFAULT 'pending',
+    order_status          ENUM('pending','preparing','ready','delivered','cancelled') DEFAULT 'pending',
+    delivery_address      TEXT,
+    special_instructions  TEXT,
+    FOREIGN KEY (user_id)    REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (booking_id) REFERENCES room_bookings(booking_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 9. FOOD ORDER ITEMS
+CREATE TABLE IF NOT EXISTS food_order_items (
+    order_item_id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id      INT NOT NULL,
+    menu_id       INT NOT NULL,
+    quantity      INT NOT NULL,
+    unit_price    DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES food_orders(order_id) ON DELETE CASCADE,
+    FOREIGN KEY (menu_id)  REFERENCES restaurant_menu(menu_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 10. BANQUET HALLS
+CREATE TABLE IF NOT EXISTS banquet_halls (
+    hall_id    INT PRIMARY KEY AUTO_INCREMENT,
+    hall_name  VARCHAR(100) NOT NULL,
+    capacity   INT NOT NULL,
+    area_sqft  INT,
+    base_price DECIMAL(10,2) NOT NULL,
+    description TEXT,
+    amenities  TEXT,
+    status     ENUM('available','maintenance') DEFAULT 'available'
+) ENGINE=InnoDB;
+
+-- 11. PARTY LAWNS
+CREATE TABLE IF NOT EXISTS party_lawns (
+    lawn_id    INT PRIMARY KEY AUTO_INCREMENT,
+    lawn_name  VARCHAR(100) NOT NULL,
+    capacity   INT NOT NULL,
+    area_sqft  INT,
+    base_price DECIMAL(10,2) NOT NULL,
+    description TEXT,
+    amenities  TEXT,
+    status     ENUM('available','maintenance') DEFAULT 'available'
+) ENGINE=InnoDB;
+
+-- 12. EVENT BOOKINGS
+CREATE TABLE IF NOT EXISTS event_bookings (
+    event_booking_id   INT PRIMARY KEY AUTO_INCREMENT,
+    user_id            INT NOT NULL,
+    venue_type         ENUM('banquet','lawn') NOT NULL,
+    venue_id           INT NOT NULL,
+    event_date         DATE NOT NULL,
+    start_time         TIME NOT NULL,
+    end_time           TIME NOT NULL,
+    event_type         VARCHAR(100),
+    number_of_guests   INT NOT NULL,
+    catering_required  BOOLEAN DEFAULT FALSE,
+    decoration_required BOOLEAN DEFAULT FALSE,
+    total_amount       DECIMAL(10,2) NOT NULL,
+    advance_payment    DECIMAL(10,2) DEFAULT 0,
+    payment_status     ENUM('pending','advance_paid','fully_paid') DEFAULT 'pending',
+    booking_status     ENUM('pending','confirmed','completed','cancelled') DEFAULT 'pending',
+    special_requirements TEXT,
+    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 13. BILLS
+CREATE TABLE IF NOT EXISTS bills (
+    bill_id          INT PRIMARY KEY AUTO_INCREMENT,
+    user_id          INT NOT NULL,
+    bill_number      VARCHAR(50) UNIQUE NOT NULL,
+    bill_date        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    room_booking_id  INT NULL,
+    food_order_id    INT NULL,
+    event_booking_id INT NULL,
+    room_charges     DECIMAL(10,2) DEFAULT 0.00,
+    food_charges     DECIMAL(10,2) DEFAULT 0.00,
+    event_charges    DECIMAL(10,2) DEFAULT 0.00,
+    subtotal         DECIMAL(10,2) NOT NULL,
+    tax_amount       DECIMAL(10,2) DEFAULT 0.00,
+    discount_amount  DECIMAL(10,2) DEFAULT 0.00,
+    total_amount     DECIMAL(10,2) NOT NULL,
+    payment_status   ENUM('pending','paid','cancelled') DEFAULT 'pending',
+    payment_method   ENUM('cash','card','upi','online') NULL,
+    payment_date     TIMESTAMP NULL,
+    remarks          TEXT,
+    FOREIGN KEY (user_id)          REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (room_booking_id)  REFERENCES room_bookings(booking_id) ON DELETE SET NULL,
+    FOREIGN KEY (food_order_id)    REFERENCES food_orders(order_id) ON DELETE SET NULL,
+    FOREIGN KEY (event_booking_id) REFERENCES event_bookings(event_booking_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ─────────────────────────────────────────────────────────────────
+-- SEED DATA
+-- ─────────────────────────────────────────────────────────────────
+
+-- Admin account (admin / admin123)
+INSERT IGNORE INTO admin (username, password, email, full_name)
+VALUES ('admin', MD5('admin123'), 'admin@royalpalace.com', 'Hotel Administrator');
+
+-- Room Types
+INSERT IGNORE INTO room_types (type_name,description,base_price,max_occupancy,amenities) VALUES
+('Standard Single','Cozy single bed room for solo travellers',             2500.00,1,'AC,Smart TV,WiFi,Bathroom'),
+('Deluxe Double',  'Spacious king bed with premium amenities',             3500.00,2,'AC,55" TV,WiFi,Mini Bar,Bathtub'),
+('Premium Suite',  'Luxurious suite with separate living area',            6500.00,3,'AC,65" TV,WiFi,Jacuzzi,Balcony,Butler'),
+('Royal Suite',    'Ultimate luxury with panoramic views',                12000.00,4,'AC,Home Theater,WiFi,Full Bar,Jacuzzi');
+
+-- Rooms
+INSERT IGNORE INTO rooms (room_number,room_type_id,floor_number,status) VALUES
+('101',1,1,'available'),('102',1,1,'available'),('103',1,1,'available'),
+('201',2,2,'available'),('202',2,2,'available'),('203',2,2,'available'),
+('301',3,3,'available'),('302',3,3,'available'),
+('401',4,4,'available'),('402',4,4,'available');
+
+-- Banquet Halls
+INSERT IGNORE INTO banquet_halls (hall_name,capacity,area_sqft,base_price,description,amenities) VALUES
+('Grand Ballroom',500,5000,50000,'Crystal chandeliers & grand stage','AC,Stage,Sound,Chandeliers,Valet'),
+('Crystal Hall',  200,2500,25000,'Contemporary AV-equipped hall',    'AC,WiFi,4K Projector,Sound');
+
+-- Party Lawns
+INSERT IGNORE INTO party_lawns (lawn_name,capacity,area_sqft,base_price,description,amenities) VALUES
+('Garden Lawn',  300,8000,30000,'Lush green garden','Fairy Lights,Generator,Washrooms,Bar'),
+('Poolside Lawn',200,5000,25000,'Poolside venue',  'Pool Access,Ambient Lighting,Parking');
+
+-- ─────────────────────────────────────────────────────────────────
+-- FOOD CATEGORIES
+-- ─────────────────────────────────────────────────────────────────
+INSERT IGNORE INTO food_categories (category_id,category_name,display_order,icon) VALUES
+(1,'Chinese Starter',1,'🥡'),
+(2,'Veg Noodles',2,'🍜'),
+(3,'Vegetable Sabji',3,'🌿'),
+(4,'Kaju Special',4,'✨'),
+(5,'Gravies & Curries',5,'🍲'),
+(6,'Punjabi Specials',6,'🫕'),
+(7,'South Indian',7,'🥘'),
+(8,'Fruit Milkshakes',8,'🥤'),
+(9,'Ice Cream Milkshake',9,'🍦'),
+(10,'Smoothies & Lassi',10,'🥛'),
+(11,'Cut Fruits',11,'🍎'),
+(12,'Indian Breads',12,'🫓');
+
+-- ─────────────────────────────────────────────────────────────────
+-- MENU ITEMS  (removed as requested:
+--   Paneer Hot Pan, Paneer Manchurian, Veg Crispy (Dry Only),
+--   Veg Manchurian, Veg Triple Shezwan Noodles, Veg Keema Masala,
+--   Kaju Curry, Chicken Tikka Masala, Mushroom Pepper Handi,
+--   Butter Chicken, Chicken Biryani, Pomegranate Milkshake,
+--   Strawberry Milkshake, Apple Cut Fruit
+-- )
+-- Image paths: images/filename.jpg  (local folder)
+-- ─────────────────────────────────────────────────────────────────
+
+-- ── Chinese Starters (kept: Gobi Manchurian, Paneer Chilly, Paneer Garlic,
+--    Veg Shanghai, Paneer Crispy, Veg 65, Paneer 65, Mushroom Manchurian,
+--    Veg Chilly, Chinese Bhel)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(2, 1,'Gobi Manchurian',        'Crispy cauliflower florets tossed in a tangy, spicy manchurian sauce',            180,1,1,'images/gobi_manchurian.jpg'),
+(3, 1,'Paneer Chilly',          'Golden fried paneer cubes tossed in a bold, fiery chilly sauce',                 200,1,0,'images/paneer_chili.jpg'),
+(4, 1,'Paneer Garlic',          'Paneer bites sautéed in an aromatic, buttery garlic sauce',                      200,1,0,'images/paneer_garlic.jpg'),
+(5, 1,'Veg Shanghai',           'Crispy mixed vegetables tossed Shanghai-style with house sauces',                190,1,0,'images/veg_shanghai.jpg'),
+(7, 1,'Paneer Crispy (Dry)',    'Golden crunchy paneer bites seasoned with dry spices',                           210,1,0,'images/paneer_crispy.jpg'),
+(9, 1,'Veg 65',                 'Deep-fried spiced vegetable bites served with green chutney',                    190,1,1,'images/veg_65.jpg'),
+(10,1,'Paneer 65',              'Soft paneer marinated in spicy batter and deep fried to perfection',             200,1,0,'images/paneer_65.jpg'),
+(12,1,'Mushroom Manchurian',    'Crispy mushrooms tossed in a classic manchurian sauce',                          190,1,0,'images/mushroom_manchurian.jpg'),
+(13,1,'Veg Chilly',             'Crispy vegetables stir-fried with chilies, soy sauce and peppers',              170,1,0,'images/veg_chili.jpg'),
+(14,1,'Chinese Bhel',           'A crunchy fusion of fried noodles, puffed rice and tangy Chinese sauces',       150,1,0,'images/chinese_bhel.jpg');
+
+-- ── Veg Noodles (Veg Triple Shezwan removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(15,2,'Veg Noodles',                  'Classic stir-fried noodles with fresh vegetables and soy seasoning',       90,1,0,'images/veg_noodles.jpg'),
+(16,2,'Veg Paneer Hakka Noodles',     'Hakka-style noodles with tender paneer and crunchy veggies',               90,1,1,'images/veg_paneer_hakka_noodles.jpg'),
+(17,2,'Veg Shezwan Noodles',          'Fiery Schezwan sauce tossed noodles with colourful vegetables',            90,1,0,'images/veg_shezwan_noodles.jpg'),
+(18,2,'Veg Singapuri Noodles',        'Singapore-style thin noodles with a spiced curry base and vegetables',    90,1,0,'images/veg_singapuri_noodles.jpg'),
+(19,2,'Veg Hong Kong Noodles',        'Hong Kong style stir-fried noodles with a light soy glaze',               90,1,0,'images/veg_hongkong_noodles.jpg'),
+(20,2,'Veg Chilly Noodles',           'Spicy chilly-sauced noodles tossed with crisp bell peppers',             100,1,0,'images/veg_chilly_noodles.jpg'),
+(21,2,'Veg Manchurian Noodles',       'Noodles coated in a rich manchurian gravy with fried vegetable balls',   100,1,0,'images/veg_manchurian_noodles.jpg'),
+(23,2,'Chopstick Special Veg Noodles','Our chef\'s signature noodle preparation — a house favourite',            130,1,1,'images/chopstick_special_noodles.jpg');
+
+-- ── Vegetable Sabji (Veg Keema Masala removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(30,3,'Veg Makhanwala', 'Mixed vegetables simmered in a rich, creamy makhani gravy',          200,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(31,3,'Veg Jaipuri',    'A vibrant Rajasthani-style vegetable preparation with aromatic spices',210,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(32,3,'Veg Amritsari',  'Punjabi-spiced vegetables in a thick, flavourful gravy',              210,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(33,3,'Veg Handi',      'Seasonal vegetables slow-cooked in a traditional clay handi',         210,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(34,3,'Veg Kadhai',     'Fresh vegetables stir-fried in kadhai masala with bell peppers',      210,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(35,3,'Veg Kohlapuri',  'Spicy Kolhapuri-style curry with an intense coconut masala base',     220,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(36,3,'Veg Toofani',    'A fiery, bold vegetable curry with a smoky toofani twist',            220,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(37,3,'Veg Angara',     'Smoky angara-style vegetables with a charcoal-kissed flavour',        230,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(39,3,'Chana Masala',   'Hearty chickpea curry simmered in tangy tomato-spice gravy',          190,1,1,'https://images.unsplash.com/photo-1585937421612-70a008356c36?w=400'),
+(40,3,'Aloo Mutter',    'Classic potato and green pea curry in a lightly spiced gravy',        170,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(41,3,'Aloo Gobi',      'Dry potato and cauliflower stir-fry seasoned with cumin and spices',  170,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400'),
+(42,3,'Jeera Aloo',     'Baby potatoes tempered in ghee with cumin seeds and herbs',           150,1,0,'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=400');
+
+-- ── Kaju Special (Kaju Curry removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(44,4,'Kaju Butter Masala',       'Whole cashews cooked in a rich, buttery tomato-cream sauce',         240,1,0,'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400'),
+(45,4,'Kaju Paneer Butter Masala','Premium cashews and fresh paneer in a velvety makhani gravy',        240,1,1,'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400'),
+(46,4,'Khoya Kaju (Sweet)',       'Cashews cooked with khoya in a delicate sweet and aromatic preparation',250,1,0,'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400'),
+(47,4,'Kaju Cheese Masala',       'Cashews blended with melted cheese in a spiced masala sauce',        260,1,0,'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400');
+
+-- ── Gravies & Curries (Chicken Tikka Masala, Mushroom Pepper Handi removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(50,5,'Dal Fry',             'Yellow lentils tempered with ghee, cumin seeds and fresh spices',          220,1,0,'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=400'),
+(51,5,'Paneer Butter Masala','Soft paneer cubes in a rich, velvety tomato-cashew makhani gravy',         340,1,1,'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400'),
+(54,5,'Dal Makhani',         'Slow-cooked black lentils with cream and butter — a classic comfort dish', 300,1,0,'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=400');
+
+-- ── Punjabi Specials (Butter Chicken, Chicken Biryani removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(61,6,'Paneer Tikka',   'Marinated paneer grilled with bell peppers and onions in a tandoor',  350,1,0,'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=400'),
+(63,6,'Veg Biryani',    'Fragrant basmati rice slow-cooked with seasonal vegetables and spices',350,1,0,'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=400'),
+(64,6,'Sarson Ka Saag', 'Traditional mustard greens preparation with butter and garlic',        280,1,0,'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?w=400');
+
+-- ── South Indian
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(70,7,'Masala Dosa', 'Crispy golden dosa filled with spiced potato masala, served with chutneys', 180,1,1,'https://images.unsplash.com/photo-1630383249896-424e482df921?w=400'),
+(71,7,'Idli Sambar', 'Fluffy steamed rice cakes served with hot lentil sambar and coconut chutney',150,1,0,'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=400'),
+(72,7,'Uttapam',     'Thick, soft rice pancake topped with onions, tomatoes and vegetables',        170,1,0,'https://images.unsplash.com/photo-1630383249896-424e482df921?w=400'),
+(73,7,'Medu Vada',   'Crispy fried lentil doughnuts served with coconut chutney and sambar',       120,1,0,'https://images.unsplash.com/photo-1630383249896-424e482df921?w=400');
+
+-- ── Fruit Milkshakes (Pomegranate Milkshake removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(80,8,'Chikoo Milkshake',    'Creamy sapodilla blended with chilled milk and a touch of cardamom',       170,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(81,8,'Avocado Milkshake',   'Velvety avocado blended with milk — rich, nutty and nourishing',          200,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(82,8,'Mango Milkshake',     'Sweet Alphonso mango blended with chilled milk — summer in a glass',      180,1,1,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(83,8,'Apple Milkshake',     'Fresh red apple blended smooth with chilled milk and honey',              180,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(85,8,'Mix Dry Fruit Shake', 'A premium blend of almonds, cashews, pistachios and milk',               230,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(86,8,'Tender Coconut Shake','Fresh tender coconut water and flesh blended together',                   190,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(87,8,'Sharjah Shake',       'A classic thick shake loaded with dry fruits — rich and indulgent',       150,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(88,8,'Oreo Milkshake',      'Crushed Oreo cookies blended with vanilla ice cream and milk',            160,1,1,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400');
+
+-- ── Ice Cream Milkshakes (Strawberry Milkshake removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(90,9,'Vanilla Milkshake',     'Classic creamy vanilla ice cream blended with chilled milk',   150,1,0,'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400'),
+(91,9,'Chocolate Milkshake',   'Rich chocolate ice cream blended to a silky smooth shake',     150,1,1,'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400'),
+(93,9,'Butter Scotch Shake',   'Golden butterscotch ice cream blended with chilled whole milk',150,1,0,'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400'),
+(94,9,'Pista Milkshake',       'Pistachio ice cream blended with milk — nutty and delightful', 150,1,0,'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=400');
+
+-- ── Smoothies & Lassi
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(95, 10,'Sweet Lassi',               'Chilled sweetened yogurt drink — light, creamy and refreshing',   90,1,1,'https://images.unsplash.com/photo-1571091655789-405eb7a3a3a8?w=400'),
+(96, 10,'Mango Lassi',               'Fresh mango pulp blended with thick yogurt — a summer favourite',120,1,1,'https://images.unsplash.com/photo-1571091655789-405eb7a3a3a8?w=400'),
+(97, 10,'Strawberry Smoothie',       'Fresh strawberries blended with yogurt and a touch of honey',    170,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400'),
+(98, 10,'Mango & Strawberry Smoothie','Tropical mango and fresh strawberry blended together',          190,1,0,'https://images.unsplash.com/photo-1553530666-ba11a7da3888?w=400');
+
+-- ── Cut Fruits (Apple Cut Fruit removed)
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(101,11,'Watermelon Cut Fruit','Chilled fresh watermelon slices — sweet, juicy and hydrating',        100,1,0,'https://images.unsplash.com/photo-1563114773-84221bd62daa?w=400'),
+(102,11,'Pineapple Cut Fruit', 'Sweet and tangy fresh pineapple chunks, perfectly chilled',            100,1,0,'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=400'),
+(103,11,'Papaya Cut Fruit',    'Ripe and tender papaya slices — naturally sweet and digestive',        100,1,0,'https://images.unsplash.com/photo-1526318896980-cf78c088247c?w=400'),
+(104,11,'Mix Fruit Bowl',      'A refreshing bowl of seasonal assorted fruits served fresh',           120,1,0,'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=400');
+
+-- ── Indian Breads
+INSERT IGNORE INTO restaurant_menu
+  (menu_id,category_id,item_name,description,price,is_vegetarian,is_bestseller,image_url) VALUES
+(110,12,'Tandoori Naan', 'Traditional Indian flatbread baked in a tandoor', 40,1,1,'images/tandoori_naan.jpg'),
+(111,12,'Butter Cheese Naan', 'Soft naan stuffed with melting cheese and glazed with butter', 80,1,1,'images/butter_cheese_naan.jpg'),
+(112,12,'Fulka Roti', 'Soft, thin Indian whole wheat flatbread', 20,1,0,'images/fulka_roti.jpg');
+
+-- ─────────────────────────────────────────────────────────────────
+-- DELETE UPDATE SCRIPT (run this if upgrading from older version)
+-- ─────────────────────────────────────────────────────────────────
+-- DELETE FROM restaurant_menu WHERE item_name IN (
+--   'Paneer Hot Pan (Dry Only)','Paneer Manchurian','Veg Crispy (Dry Only)',
+--   'Veg Manchurian','Veg Triple Shezwan Noodles','Veg Keema Masala',
+--   'Kaju Curry','Chicken Tikka Masala','Mushroom Pepper Handi',
+--   'Butter Chicken','Chicken Biryani','Pomegranate Milkshake',
+--   'Strawberry Milkshake','Apple Cut Fruit'
+-- );
+-- UPDATE restaurant_menu SET image_url='images/gobi_manchurian.jpg' WHERE item_name='Gobi Manchurian';
